@@ -602,6 +602,13 @@ fn api_routes() -> Router<AppState> {
         .route("/api/music/playlists/{id}/tracks/{index}", delete(handlers::music::remove_track_from_playlist))
         .route("/api/music/playlists/{id}/tracks/move", post(handlers::music::move_track_in_playlist))
         .route("/api/music/playlists/{id}/load", post(handlers::music::load_playlist))
+        .route("/api/music/radios/search", get(handlers::music::search_stations))
+        .route("/api/music/radios/countries", get(handlers::music::list_countries))
+        .route("/api/music/radios/saved", get(handlers::music::saved_stations))
+        .route("/api/music/radios/play", post(handlers::music::play_station))
+        .route("/api/music/radios/favorites", post(handlers::music::add_favorite))
+        .route("/api/music/radios/favorites/{uuid}", delete(handlers::music::remove_favorite))
+        .route("/api/music/radios/custom", post(handlers::music::add_custom))
         // Terminal
         .route("/api/terminal", get(handlers::terminal::terminal_handler))
         // Printers 3D

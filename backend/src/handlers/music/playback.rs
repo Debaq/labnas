@@ -52,7 +52,11 @@ pub async fn play(
     let has_current = state.music.lock().await.current.is_some();
 
     // Obtener info del track SIN mantener el lock (yt-dlp puede tardar segundos)
-    let mut track = fetch_track_info(&req.id).await?;
+    let mut track = if is_radio_id(&req.id) {
+        radio_track(&state, &req.id).await?
+    } else {
+        fetch_track_info(&req.id).await?
+    };
     track.added_by = Some(username.clone());
 
     if has_current && !req.force {
@@ -201,7 +205,14 @@ pub(super) async fn snapshot(state: &AppState) -> MusicState {
         advance_queue(state).await;
     }
 
+    let live_radio = {
+        let ms = state.music.lock().await;
+        !ms.paused && ms.current.as_ref().is_some_and(|t| is_radio_id(&t.id))
+    };
+    let now_playing = if live_radio { now_playing_title().await } else { None };
+
     let mut ms = state.music.lock().await;
+    ms.now_playing = now_playing;
     // Calcular elapsed dinamicamente
     if ms.current.is_some() && !ms.paused {
         if let Some(started) = ms.playback_started_at {

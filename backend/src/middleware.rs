@@ -135,6 +135,8 @@ pub fn required_access(method: &Method, path: &str) -> Access {
 
         // --- Musica (reproductor compartido) ---
         ("POST", ["music", "lastfm-key"]) | ("POST", ["music", "mpv-args"]) => Admin,
+        // Radio propia: una URL cualquiera que el NAS va a abrir
+        ("POST", ["music", "radios", "custom"]) => Gestionar,
         (_, ["music", ..]) => if read { Ver } else { Usar },
 
         // --- Terminal ---
@@ -519,6 +521,10 @@ mod tests {
         assert_eq!(acc(Method::DELETE, "/api/auth/passkeys/abc"), Any);
         assert!(is_public("/api/auth/passkey/login"));
         assert_eq!(acc(Method::POST, "/api/music/play"), Usar);
+        assert_eq!(acc(Method::GET, "/api/music/radios/search"), Ver);
+        assert_eq!(acc(Method::POST, "/api/music/radios/play"), Usar);
+        assert_eq!(acc(Method::DELETE, "/api/music/radios/favorites/abc"), Usar);
+        assert_eq!(acc(Method::POST, "/api/music/radios/custom"), Gestionar);
         assert_eq!(acc(Method::GET, "/api/music/status"), Ver);
         assert_eq!(acc(Method::POST, "/api/auth/device-tokens"), Any);
         assert_eq!(acc(Method::DELETE, "/api/auth/device-tokens/abc"), Any);

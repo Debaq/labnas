@@ -23,6 +23,8 @@ export interface MusicState {
   video: boolean
   video_screen: number | null
   elapsed: number
+  /** Lo que anuncia la radio en vivo, si suena una */
+  now_playing?: string | null
 }
 
 export interface PlaylistTrack {
@@ -247,4 +249,56 @@ export async function startRadio(artist: string, track: string): Promise<MusicSt
     throw new Error(text || 'Error iniciando radio')
   }
   return res.json()
+}
+
+// --- Radios por internet ---
+
+export const RADIO_PREFIX = 'radio:'
+export const isRadioId = (id: string | undefined | null) => !!id && id.startsWith(RADIO_PREFIX)
+
+export interface RadioStation {
+  uuid: string; name: string; url: string; favicon: string; homepage: string
+  country: string; countrycode: string; state: string; tags: string
+  codec: string; bitrate: number; custom: boolean; favorite: boolean; favorited_by: string | null
+}
+export interface RadioCountry { code: string; name: string; stations: number }
+export interface SavedRadios { favorites: RadioStation[]; recent: RadioStation[] }
+
+async function jsonOrThrow<T>(res: Response, fallback: string): Promise<T> {
+  if (!res.ok) throw new Error((await res.text()) || fallback)
+  return res.json()
+}
+
+export async function searchRadios(params: { country?: string; q?: string; tag?: string; offset?: number }): Promise<RadioStation[]> {
+  const qs = new URLSearchParams()
+  if (params.country) qs.set('country', params.country)
+  if (params.q) qs.set('q', params.q)
+  if (params.tag) qs.set('tag', params.tag)
+  if (params.offset) qs.set('offset', String(params.offset))
+  return jsonOrThrow(await api(`/api/music/radios/search?${qs}`), 'Error buscando radios')
+}
+export async function fetchRadioCountries(): Promise<RadioCountry[]> {
+  return jsonOrThrow(await api('/api/music/radios/countries'), 'Error cargando paises')
+}
+export async function fetchSavedRadios(): Promise<SavedRadios> {
+  return jsonOrThrow(await api('/api/music/radios/saved'), 'Error cargando radios')
+}
+export async function playRadio(uuid: string, force?: boolean): Promise<MusicState> {
+  return jsonOrThrow(await api('/api/music/radios/play', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uuid, force: !!force }),
+  }), 'No se pudo poner la radio')
+}
+export async function addFavoriteRadio(uuid: string): Promise<RadioStation> {
+  return jsonOrThrow(await api('/api/music/radios/favorites', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uuid }),
+  }), 'Error agregando favorita')
+}
+export async function removeFavoriteRadio(uuid: string): Promise<void> {
+  const res = await api(`/api/music/radios/favorites/${encodeURIComponent(uuid)}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error((await res.text()) || 'Error quitando favorita')
+}
+export async function addCustomRadio(name: string, url: string, favicon?: string): Promise<RadioStation> {
+  return jsonOrThrow(await api('/api/music/radios/custom', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, favicon: favicon || '' }),
+  }), 'Error agregando radio')
 }

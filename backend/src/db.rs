@@ -1000,6 +1000,28 @@ const MIGRATIONS: &[&str] = &[
         ledger_seq INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_fin_trip_steps ON fin_trip_steps(trip_id, at);",
+    // 42: radios por internet (Musica). Toda estacion que suena queda guardada (el
+    // reproductor saca la URL de aqui); `favorite` = lista compartida del laboratorio.
+    "CREATE TABLE IF NOT EXISTS music_stations (
+        uuid TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        favicon TEXT NOT NULL DEFAULT '',
+        homepage TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        countrycode TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '',
+        codec TEXT NOT NULL DEFAULT '',
+        bitrate INTEGER NOT NULL DEFAULT 0,
+        custom INTEGER NOT NULL DEFAULT 0,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        favorited_by TEXT,
+        favorited_at TEXT,
+        last_played_at TEXT,
+        play_count INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_music_stations_fav ON music_stations(favorite, name);",
 ];
 
 /// Migracion 38 (Finanzas: presupuesto, caja chica e ingresos). Es constante para que las

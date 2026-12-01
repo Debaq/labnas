@@ -11,8 +11,19 @@ pub(super) async fn kill_player(state: &AppState) {
     *proc = None;
 }
 
-/// Pausa el proceso mpv (SIGSTOP)
+/// Id de la radio que suena, si lo actual es una radio en vivo
+async fn live_radio(state: &AppState) -> Option<String> {
+    let ms = state.music.lock().await;
+    ms.current.as_ref().filter(|t| is_radio_id(&t.id)).map(|t| t.id.clone())
+}
+
+/// Pausa el proceso mpv (SIGSTOP). Una radio en vivo no se congela (al seguir sonaria
+/// atrasada o cortada): se corta y al reanudar se vuelve a conectar.
 pub(super) async fn pause_player(state: &AppState) {
+    if live_radio(state).await.is_some() {
+        kill_player(state).await;
+        return;
+    }
     let proc = state.music_process.lock().await;
     if let Some(ref child) = *proc {
         if let Some(pid) = child.id() {
@@ -23,6 +34,19 @@ pub(super) async fn pause_player(state: &AppState) {
 
 /// Resume el proceso mpv (SIGCONT)
 pub(super) async fn resume_player(state: &AppState) {
+    if let Some(id) = live_radio(state).await {
+        if state.music_process.lock().await.is_none() {
+            // el monitor da por terminada una pista sin proceso tras 10 s desde su
+            // inicio: la reconexion cuenta como inicio nuevo
+            {
+                let mut ms = state.music.lock().await;
+                ms.playback_started_at = Some(now_epoch_secs());
+                ms.elapsed = 0;
+            }
+            spawn_player(state, &id).await;
+            return;
+        }
+    }
     let proc = state.music_process.lock().await;
     if let Some(ref child) = *proc {
         if let Some(pid) = child.id() {
@@ -63,8 +87,18 @@ pub async fn ensure_x_access() {
 pub(super) async fn spawn_player(state: &AppState, video_id: &str) {
     kill_player(state).await;
 
+    // Radio en vivo: la URL sale de la base (validada); si no sirve, no se lanza nada
+    // y el monitor pasa a lo siguiente de la cola
+    let radio_url = match video_id.strip_prefix(RADIO_PREFIX) {
+        Some(uuid) => match station_stream_url(state, uuid).await {
+            Some(url) => Some(url),
+            None => return,
+        },
+        None => None,
+    };
+
     let ms = state.music.lock().await;
-    let video = ms.video;
+    let video = ms.video && radio_url.is_none();
     let screen = ms.video_screen;
     let volume = ms.volume;
     drop(ms);
@@ -72,7 +106,8 @@ pub(super) async fn spawn_player(state: &AppState, video_id: &str) {
     // Limpiar socket anterior
     let _ = std::fs::remove_file(MPV_SOCKET);
 
-    let url = format!("https://www.youtube.com/watch?v={}", video_id);
+    let is_radio = radio_url.is_some();
+    let url = radio_url.unwrap_or_else(|| format!("https://www.youtube.com/watch?v={}", video_id));
     let mut args: Vec<String> = vec![
         "--really-quiet".to_string(),
         format!("--volume={}", volume),
@@ -93,6 +128,13 @@ pub(super) async fn spawn_player(state: &AppState, video_id: &str) {
         }
     }
 
+    if is_radio {
+        // stream directo (sin yt-dlp) y reconexion si la radio corta
+        args.push("--ytdl=no".to_string());
+        args.push("--network-timeout=20".to_string());
+        args.push("--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=30".to_string());
+    }
+
     if video {
         // Asegurar acceso X antes de abrir ventana
         ensure_x_access().await;
@@ -106,6 +148,7 @@ pub(super) async fn spawn_player(state: &AppState, video_id: &str) {
         args.push("--no-video".to_string());
     }
 
+    args.push("--".to_string());
     args.push(url);
 
     let mut cmd = Command::new("mpv");

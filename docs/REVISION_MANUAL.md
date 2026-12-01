@@ -86,3 +86,12 @@ Base limpia: `LABNAS_HOME=/tmp/labnas-prueba ./labnas-backend` (no toca `~/.labn
 ## 12. Actualización (necesita un release real)
 - [ ] Desde la versión anterior instalada, "Actualizar" → descarga, verifica checksum, reinicia en la nueva
 - [ ] "Volver a vX" → vuelve a la anterior y la sesión sigue abierta
+
+## 13. Radios por internet (panel Música > Radios)
+- [ ] Abre con «Más escuchadas en Chile»; filtrar por género (Noticias, Rock…) y buscar por nombre («cooperativa», «bio bio»)
+- [ ] Tocar una radio → suena en el parlante del NAS con la etiqueta EN VIVO; en las que lo mandan aparece «♪ artista - canción»
+- [ ] Pausa corta la radio; al reanudar vuelve a conectarse en vivo (no queda atrasada)
+- [ ] Con algo sonando, «+» deja la radio en la cola; siguiente/anterior funcionan
+- [ ] Estrella → aparece en «Favoritas del laboratorio» para todos; otra persona (sin gestionar Música) no la puede quitar
+- [ ] Admin: «Radio que no aparece (por URL)» con una IP de la LAN → rechazada; con un stream público → queda en favoritas
+- [ ] Cambiar el país a «Todo el mundo» u otro país → lista cambia; la elección se recuerda

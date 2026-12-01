@@ -1,4 +1,4 @@
-//! Musica: reproductor compartido (mpv + yt-dlp), cola, radio y playlists.
+//! Musica: reproductor compartido (mpv + yt-dlp), cola, radio, radios por internet y playlists.
 
 use axum::{
     extract::{Path, Query, State},
@@ -18,10 +18,11 @@ mod screens;
 mod discovery;
 mod playlists;
 mod tray_download;
+mod radios;
 
 // API publica (handlers y loops) y visibilidad entre submodulos (`use super::*`)
 #[allow(unused_imports)]
-pub use {player::*, playback::*, screens::*, discovery::*, playlists::*, tray_download::download_tray};
+pub use {player::*, playback::*, screens::*, discovery::*, playlists::*, radios::*, tray_download::download_tray};
 
 const MPV_SOCKET: &str = "/tmp/labnas-mpv-socket";
 
@@ -73,6 +74,9 @@ pub struct MusicState {
     /// Timestamp (epoch secs) de cuando empezo a reproducir
     #[serde(skip)]
     pub playback_started_at: Option<u64>,
+    /// Lo que anuncia la radio en vivo (metadata ICY), si suena una
+    #[serde(default)]
+    pub now_playing: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]

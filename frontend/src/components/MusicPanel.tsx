@@ -13,9 +13,10 @@ import {
   nextMusic, removeFromQueue, playFromQueue, moveInQueue, toggleShuffle, toggleRepeat,
   recommendMusic, setMusicVolume, setMusicVideo, getScreens, startRadio, luckyPlay, clearQueue,
   fetchPlaylists, createPlaylist, deletePlaylist, addTrackToPlaylist,
-  loadPlaylist, saveQueueAsPlaylist,
+  loadPlaylist, saveQueueAsPlaylist, isRadioId,
   type MusicTrack, type MusicState, type ScreenInfo, type Playlist,
 } from '../api'
+import RadiosTab from './RadiosTab'
 
 function safeMusicState(ms: MusicState): MusicState {
   return {
@@ -23,7 +24,26 @@ function safeMusicState(ms: MusicState): MusicState {
     history: ms.history ?? [],
     paused: ms.paused ?? false, volume: ms.volume ?? 80, repeat: ms.repeat ?? 'off', shuffle: ms.shuffle ?? false,
     video: ms.video ?? false, video_screen: ms.video_screen ?? null, elapsed: ms.elapsed ?? 0,
+    now_playing: ms.now_playing ?? null,
   }
+}
+
+/** Duracion de una pista, o «en vivo» para radios */
+function trackLength(t: { id: string; duration: number }) {
+  return isRadioId(t.id) ? 'en vivo' : formatDuration(t.duration)
+}
+
+function Cover({ track, className }: { track: { id: string; thumbnail: string }; className: string }) {
+  const [broken, setBroken] = useState(false)
+  if (isRadioId(track.id) && (!track.thumbnail || broken)) {
+    return (
+      <div className={`${className} flex items-center justify-center`} style={{ backgroundColor: 'var(--accent)' + '20', color: 'var(--accent)' }}>
+        <Radio size={16} />
+      </div>
+    )
+  }
+  return <img src={track.thumbnail} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)}
+    className={`${className} ${isRadioId(track.id) ? 'object-contain bg-white' : 'object-cover'}`} />
 }
 
 function formatDuration(secs: number) {
@@ -38,7 +58,7 @@ export default function MusicPanel() {
   const [musicState, setMusicState] = useState<MusicState>({
     current: null, queue: [], started_by: null, history: [],
     paused: false, volume: 80, repeat: 'off', shuffle: false,
-    video: false, video_screen: null, elapsed: 0,
+    video: false, video_screen: null, elapsed: 0, now_playing: null,
   })
   const [showMenu, setShowMenu] = useState(false)
   const [screens, setScreens] = useState<ScreenInfo[]>([])
@@ -52,7 +72,7 @@ export default function MusicPanel() {
   const [radioError, setRadioError] = useState<string | null>(null)
   const [elapsed, setElapsed] = useState(0)
   // Playlists
-  const [panelTab, setPanelTab] = useState<'queue' | 'playlists'>('queue')
+  const [panelTab, setPanelTab] = useState<'queue' | 'playlists' | 'radios'>('queue')
   const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [showNewPlaylist, setShowNewPlaylist] = useState(false)
   const [newPlName, setNewPlName] = useState('')
@@ -197,6 +217,8 @@ export default function MusicPanel() {
     }
   }
 
+  const currentIsRadio = isRadioId(musicState.current?.id)
+
   // Mini floating button when closed
   if (!open) {
     return (
@@ -269,10 +291,21 @@ export default function MusicPanel() {
         {musicState.current ? (
           <>
           <div className="flex items-start gap-3">
-            <img src={musicState.current.thumbnail} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" style={{ border: '1px solid var(--border)' }} />
+            <Cover track={musicState.current} className="w-14 h-14 rounded-lg shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium leading-tight" style={{ color: 'var(--text-primary)' }}>{musicState.current.title}</p>
-              <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>{artistLink(musicState.current.artist)}</p>
+              <p className="text-xs font-medium leading-tight" style={{ color: 'var(--text-primary)' }}>
+                {currentIsRadio && (
+                  <span className="inline-block mr-1 px-1 rounded text-[8px] font-bold align-middle"
+                    style={{ backgroundColor: 'var(--danger)', color: '#fff' }}>EN VIVO</span>
+                )}
+                {musicState.current.title}
+              </p>
+              {currentIsRadio && musicState.now_playing && (
+                <p className="text-[10px] mt-0.5 font-medium" style={{ color: 'var(--accent)' }} title="Lo que anuncia la radio">♪ {musicState.now_playing}</p>
+              )}
+              <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {currentIsRadio ? musicState.current.artist : artistLink(musicState.current.artist)}
+              </p>
               <div className="flex items-center gap-1 mt-1">
                 <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
                   {musicState.current.added_by || musicState.started_by}
@@ -379,7 +412,7 @@ export default function MusicPanel() {
         {/* Mix + Menu - SIEMPRE visibles */}
         <div className="flex items-center gap-1.5">
           <button onClick={handleRecommend}
-            disabled={loadingMix || (!musicState.current && (musicState.history?.length ?? 0) === 0)}
+            disabled={loadingMix || currentIsRadio || (!musicState.current && (musicState.history?.length ?? 0) === 0)}
             className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[10px] font-medium hover:opacity-90"
             style={{ backgroundColor: 'var(--success)' + '20', color: 'var(--success)', border: '1px solid var(--success)' + '40' }}>
             {loadingMix ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
@@ -387,7 +420,8 @@ export default function MusicPanel() {
           </button>
           <button
             onClick={() => musicState.current && handleRadio(musicState.current.artist, musicState.current.title)}
-            disabled={loadingRadio || !musicState.current}
+            disabled={loadingRadio || !musicState.current || currentIsRadio}
+            title="Canciones parecidas a la actual (Last.fm)"
             className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[10px] font-medium hover:opacity-90"
             style={{ backgroundColor: 'var(--accent)' + '20', color: 'var(--accent)', border: '1px solid var(--accent)' + '40' }}>
             {loadingRadio ? <Loader2 size={12} className="animate-spin" /> : <Radio size={12} />}
@@ -395,7 +429,7 @@ export default function MusicPanel() {
           </button>
           <button
             onClick={handleLucky}
-            disabled={loadingLucky || !musicState.current}
+            disabled={loadingLucky || !musicState.current || currentIsRadio}
             className="p-1.5 rounded-lg hover:opacity-90"
             style={{ backgroundColor: 'var(--warning)' + '20', color: 'var(--warning)', border: '1px solid var(--warning)' + '40' }}
             title="Voy a tener suerte">
@@ -447,11 +481,11 @@ export default function MusicPanel() {
 
       {/* Tabs: Cola / Playlists */}
       <div className="flex" style={{ borderBottom: '1px solid var(--border)' }}>
-        {(['queue', 'playlists'] as const).map(t => (
+        {(['queue', 'playlists', 'radios'] as const).map(t => (
           <button key={t} onClick={() => setPanelTab(t)}
             className="flex-1 py-1.5 text-[10px] font-medium transition-all"
             style={{ color: panelTab === t ? 'var(--accent)' : 'var(--text-secondary)', borderBottom: panelTab === t ? '2px solid var(--accent)' : '2px solid transparent' }}>
-            {t === 'queue' ? `Cola (${musicState.queue.length})` : `Listas (${playlists.length})`}
+            {t === 'queue' ? `Cola (${musicState.queue.length})` : t === 'playlists' ? `Listas (${playlists.length})` : 'Radios'}
           </button>
         ))}
       </div>
@@ -536,10 +570,12 @@ export default function MusicPanel() {
                   {musicState.queue.map((track, i) => (
                     <div key={`${track.id}-${i}`} className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg group" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
                       <span className="text-[9px] font-mono w-4 text-center shrink-0" style={{ color: 'var(--text-secondary)' }}>{i + 1}</span>
-                      <img src={track.thumbnail} alt="" className="w-7 h-7 rounded object-cover shrink-0 cursor-pointer hover:opacity-80" onClick={() => handlePlayFromQueue(i)} />
+                      <div className="shrink-0 cursor-pointer hover:opacity-80" onClick={() => handlePlayFromQueue(i)}>
+                        <Cover track={track} className="w-7 h-7 rounded" />
+                      </div>
                       <div className="flex-1 min-w-0 cursor-pointer" onClick={() => handlePlayFromQueue(i)}>
                         <p className="text-[10px] truncate leading-tight" style={{ color: 'var(--text-primary)' }}>{track.title}</p>
-                        <p className="text-[9px] truncate" style={{ color: 'var(--text-secondary)' }}>{artistLink(track.artist)} · {formatDuration(track.duration)}</p>
+                        <p className="text-[9px] truncate" style={{ color: 'var(--text-secondary)' }}>{isRadioId(track.id) ? track.artist : artistLink(track.artist)} · {trackLength(track)}</p>
                       </div>
                       <div className="flex items-center gap-0 opacity-0 group-hover:opacity-100 transition-opacity">
                         {i > 0 && <button onClick={() => handleMoveInQueue(i, 0)} className="p-0.5" style={{ color: 'var(--accent)' }} title="Poner siguiente"><ArrowUpToLine size={10} /></button>}
@@ -553,6 +589,11 @@ export default function MusicPanel() {
               </div>
             )}
           </>
+        )}
+
+        {/* RADIOS TAB */}
+        {panelTab === 'radios' && (
+          <RadiosTab musicState={musicState} onState={ms => setMusicState(safeMusicState(ms))} />
         )}
 
         {/* PLAYLISTS TAB */}

@@ -18,6 +18,7 @@ mod maintenance;
 mod deadlines;
 mod display;
 mod device_tokens;
+mod music_radios;
 mod files;
 mod finance_presupuesto;
 mod folders;
