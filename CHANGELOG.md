@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.9.0] — 2026-12-01
+
+Desde v3.8.0.
+
+### Música: radios por internet
+
+- Pestaña **Radios** en el panel de Música: las más escuchadas de Chile (~500 radios), o de cualquier país, con filtro por género y búsqueda por nombre (directorio abierto radio-browser.info)
+- Suenan en el parlante del NAS como una pista más: entran a la cola, el historial y las listas
+- Etiqueta **EN VIVO** y «♪ canción» con lo que anuncia la emisora
+- La pausa corta la radio y al reanudar se reconecta en vivo
+- **Favoritas del laboratorio** compartidas y «Escuchadas hace poco», que funcionan aunque el directorio no responda
+- Radio propia por URL (quien gestiona Música); solo se aceptan direcciones de internet, nunca de la red local
+- El Mix ya no usa radios como semilla
+
+### Widget de escritorio (labnas-tray)
+
+- Pestaña **Radios** en el widget: favoritas, recientes y búsqueda por país; escuchar, agregar a la cola y marcar favorita
+- El widget, el ícono de la bandeja y los controles multimedia del sistema muestran la canción que suena en la radio
+
 ## [3.8.0] — 2026-11-26
 
 Desde v3.7.0.
