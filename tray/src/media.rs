@@ -111,7 +111,9 @@ impl Media {
             return;
         };
         let text = |k: &str| c.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
-        let id = text("id").unwrap_or_default().to_string();
+        // en una radio la «cancion» es lo que anuncia la emisora: cambia sin cambiar de id
+        let on_air = m["now_playing"].as_str().filter(|s| !s.is_empty());
+        let id = format!("{}|{}", text("id").unwrap_or_default(), on_air.unwrap_or_default());
         let paused = m["paused"].as_bool().unwrap_or(false);
         let elapsed = m["elapsed"].as_u64().unwrap_or(0);
         // en pausa el tiempo queda quieto; sonando, se compara el momento en que empezo
@@ -122,7 +124,7 @@ impl Media {
             let duration = c["duration"].as_u64().filter(|d| *d > 0).map(Duration::from_secs);
             let _ = self.controls.set_metadata(MediaMetadata {
                 title: text("title"),
-                artist: text("artist"),
+                artist: on_air.or_else(|| text("artist")),
                 album: Some("LabNAS"),
                 cover_url: text("thumbnail"),
                 duration,

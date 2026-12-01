@@ -53,6 +53,12 @@ const DEVICE_SCOPE: &[(&str, &str)] = &[
     ("GET", "/api/music/playlists"),
     ("POST", "/api/music/playlists/*/load"),
     ("POST", "/api/music/playlists/*/tracks"),
+    // radios por internet (sin radio propia por URL, que es de gestion)
+    ("GET", "/api/music/radios/search"),
+    ("GET", "/api/music/radios/saved"),
+    ("POST", "/api/music/radios/play"),
+    ("POST", "/api/music/radios/favorites"),
+    ("DELETE", "/api/music/radios/favorites/*"),
     // avisos de la persona (los mismos que ve en LabNAS), como notificaciones del sistema
     ("GET", "/api/live/notices"),
     // la piel elegida en LabNAS, para pintar el widget igual
@@ -289,6 +295,9 @@ mod tests {
         assert!(!scope_allows(&Method::POST, "/api/music/queue/play/"));
         assert!(!scope_allows(&Method::POST, "/api/music/queue/play/3/x"));
         assert!(!scope_allows(&Method::POST, "/api/music/mpv-args"));
+        assert!(scope_allows(&Method::POST, "/api/music/radios/play"));
+        assert!(scope_allows(&Method::DELETE, "/api/music/radios/favorites/abc"));
+        assert!(!scope_allows(&Method::POST, "/api/music/radios/custom"));
         assert!(!scope_allows(&Method::PUT, "/api/music/playlists/abc"));
         assert!(!scope_allows(&Method::DELETE, "/api/music/playlists/abc"));
         assert!(!scope_allows(&Method::GET, "/api/music/next"));

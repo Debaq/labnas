@@ -95,3 +95,4 @@ Base limpia: `LABNAS_HOME=/tmp/labnas-prueba ./labnas-backend` (no toca `~/.labn
 - [ ] Estrella → aparece en «Favoritas del laboratorio» para todos; otra persona (sin gestionar Música) no la puede quitar
 - [ ] Admin: «Radio que no aparece (por URL)» con una IP de la LAN → rechazada; con un stream público → queda en favoritas
 - [ ] Cambiar el país a «Todo el mundo» u otro país → lista cambia; la elección se recuerda
+- [ ] Widget de escritorio (labnas-tray): pestaña Radios con favoritas, recientes y búsqueda por país; ▶ sintoniza, ★ marca favorita; mientras suena se ve EN VIVO y «♪ canción», y el reproductor del sistema muestra la canción de la radio

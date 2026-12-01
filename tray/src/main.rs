@@ -148,6 +148,10 @@ enum Cmd {
     SetPaused(bool),
     /// Guardar la cancion actual en una lista
     SaveTo { id: String, name: String },
+    /// Radios por internet: favoritas, recientes y busqueda en el directorio (pais ISO o "")
+    Radios { country: String, q: String },
+    PlayRadio { uuid: String, now: bool },
+    FavRadio { uuid: String, on: bool },
     SetNotify(bool),
     /// Avisos de LabNAS: `personal`, `lab` o `admin`
     SetNotices(String, bool),
@@ -404,7 +408,10 @@ impl Worker {
                 match ms["current"].as_object() {
                     Some(cur) => {
                         let title = cur.get("title").and_then(|v| v.as_str()).unwrap_or("");
-                        let artist = cur.get("artist").and_then(|v| v.as_str()).unwrap_or("");
+                        // en una radio, lo que anuncia la emisora en vez de «Radio · Ciudad»
+                        let artist = ms["now_playing"].as_str().filter(|s| !s.is_empty())
+                            .or_else(|| cur.get("artist").and_then(|v| v.as_str()))
+                            .unwrap_or("");
                         let icon = if self.status.paused { "⏸" } else { "♪" };
                         let text = if artist.is_empty() { title.to_string() } else { format!("{title} — {artist}") };
                         self.status.headline = format!("{icon} {}", shorten(&text, 60));
@@ -605,6 +612,53 @@ impl Worker {
                 self.send_playlists();
                 return;
             }
+            Cmd::Radios { country, q } => {
+                let (Some(base), Some(token)) = (self.base.clone(), self.token()) else { return };
+                let proxy = self.proxy.clone();
+                std::thread::spawn(move || {
+                    let get = |path: &str| match http::request_timeout(&base, "GET", path, Some(&token), None, SLOW) {
+                        Ok(r) if r.status == 200 => Ok(r.json().unwrap_or(Value::Null)),
+                        Ok(r) if r.status == 404 => Err("Este LabNAS aún no tiene radios: actualízalo".to_string()),
+                        Ok(r) => Err(error_text(&r, "No se pudieron cargar las radios")),
+                        Err(e) => Err(format!("No se pudieron cargar las radios: {e}")),
+                    };
+                    let saved = get("/api/music/radios/saved");
+                    let path = format!("/api/music/radios/search?country={}&q={}", http::pct_encode(&country), http::pct_encode(&q));
+                    let found = get(&path);
+                    if let Err(e) = &found {
+                        log!("radios {country:?} {q:?}: {e}");
+                    }
+                    let saved = saved.unwrap_or(Value::Null);
+                    let ev = json!({
+                        "type": "radios", "country": country, "q": q,
+                        "favorites": saved["favorites"], "recent": saved["recent"],
+                        "results": found.as_ref().ok(), "error": found.err(),
+                    });
+                    let _ = proxy.send_event(UserEvent::Widget(ev));
+                });
+                return;
+            }
+            Cmd::PlayRadio { uuid, now } => {
+                let body = json!({ "uuid": uuid, "force": now }).to_string();
+                self.slow("POST", "/api/music/radios/play".into(), Some(body));
+                return;
+            }
+            Cmd::FavRadio { uuid, on } => {
+                let res = if on {
+                    self.call("POST", "/api/music/radios/favorites", Some(&json!({ "uuid": uuid }).to_string()))
+                } else {
+                    self.call("DELETE", &format!("/api/music/radios/favorites/{uuid}"), None)
+                };
+                match res {
+                    Some(r) if r.status == 200 || r.status == 204 => {
+                        self.toast(if on { "Agregada a las favoritas del laboratorio" } else { "Quitada de favoritas" }, false);
+                    }
+                    Some(r) => self.toast(error_text(&r, "No se pudo cambiar la favorita"), true),
+                    None => {}
+                }
+                self.widget(json!({ "type": "radiosChanged" }));
+                return;
+            }
             Cmd::Mix => {
                 self.slow("POST", "/api/music/recommend".into(), Some("{}".into()));
                 return;
@@ -776,6 +830,12 @@ fn ipc_to_cmd(msg: &Value) -> Option<Cmd> {
         "loadPlaylist" => Cmd::LoadPlaylist(msg["id"].as_str()?.to_string()),
         "mix" => Cmd::Mix,
         "seek" => Cmd::Seek(u32::try_from(msg["pos"].as_u64()?).ok()?),
+        "radios" => Cmd::Radios {
+            country: msg["country"].as_str().unwrap_or("").chars().filter(char::is_ascii_alphabetic).take(2).collect(),
+            q: shorten(msg["q"].as_str().unwrap_or("").trim(), 80),
+        },
+        "playRadio" => Cmd::PlayRadio { uuid: playlist_id(msg["uuid"].as_str()?), now: msg["now"].as_bool().unwrap_or(false) },
+        "favRadio" => Cmd::FavRadio { uuid: playlist_id(msg["uuid"].as_str()?), on: msg["on"].as_bool()? },
         "saveTo" => Cmd::SaveTo { id: playlist_id(msg["id"].as_str()?), name: shorten(msg["name"].as_str().unwrap_or(""), 60) },
         "notify" => Cmd::SetNotify(msg["on"].as_bool()?),
         "notices" => Cmd::SetNotices(msg["key"].as_str().filter(|k| ["personal", "lab", "admin"].contains(k))?.to_string(), msg["on"].as_bool()?),
@@ -1424,6 +1484,10 @@ mod tests {
         assert!(matches!(ipc_to_cmd(&json!({ "cmd": "queueMove", "from": 3, "to": 0 })), Some(Cmd::QueueMove(3, 0))));
         assert!(matches!(ipc_to_cmd(&json!({ "cmd": "play", "id": "abc", "now": true })), Some(Cmd::Play { now: true, .. })));
         assert!(ipc_to_cmd(&json!({ "cmd": "queuePlay" })).is_none());
+        assert!(matches!(ipc_to_cmd(&json!({ "cmd": "radios", "country": "cl/../x", "q": " bio " })),
+            Some(Cmd::Radios { country, q }) if country == "cl" && q == "bio"));
+        assert!(matches!(ipc_to_cmd(&json!({ "cmd": "playRadio", "uuid": "a/../b?x" })),
+            Some(Cmd::PlayRadio { uuid, now: false }) if uuid == "abx"));
         assert!(ipc_to_cmd(&json!({ "cmd": "rm -rf" })).is_none());
     }
 }

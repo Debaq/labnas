@@ -14,11 +14,12 @@ pub async fn recommend(
     let mut seeds: Vec<String> = Vec::new();
     let mut seed_artists: std::collections::HashSet<String> = std::collections::HashSet::new();
 
-    if let Some(ref c) = ms.current {
+    // las radios no sirven de semilla (no son canciones de YouTube)
+    if let Some(c) = ms.current.as_ref().filter(|c| !is_radio_id(&c.id)) {
         seeds.push(c.id.clone());
         seed_artists.insert(c.artist.to_lowercase());
     }
-    for h in ms.history.iter().rev() {
+    for h in ms.history.iter().rev().filter(|h| !is_radio_id(&h.id)) {
         let artist_lower = h.artist.to_lowercase();
         if !seed_artists.contains(&artist_lower) && seeds.len() < 4 {
             seeds.push(h.id.clone());
@@ -42,10 +43,10 @@ pub async fn recommend(
     let seed_info: Vec<(String, String)> = {
         let ms = state.music.lock().await;
         let mut info = Vec::new();
-        if let Some(ref c) = ms.current {
+        if let Some(c) = ms.current.as_ref().filter(|c| !is_radio_id(&c.id)) {
             info.push((c.artist.clone(), c.title.clone()));
         }
-        for h in ms.history.iter().rev() {
+        for h in ms.history.iter().rev().filter(|h| !is_radio_id(&h.id)) {
             if info.len() < 4 {
                 let key = h.artist.to_lowercase();
                 if !info.iter().any(|(a, _)| a.to_lowercase() == key) {

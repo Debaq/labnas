@@ -40,6 +40,7 @@
     box-shadow: 0 6px 18px rgba(0,0,0,.4); }
   .cover.ph { display: grid; place-items: center; color: var(--muted); background: linear-gradient(135deg, var(--card2), var(--card)); }
   .cover.ph svg { width: 30px; height: 30px; }
+  .cover.station { object-fit: contain; background: #fff; }
   .meta { min-width: 0; flex: 1; }
   .meta .t { font-weight: 650; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .meta .a { color: var(--muted); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -99,6 +100,17 @@
   .opt small { display: block; color: var(--muted); font-size: 11px; }
   .pane::-webkit-scrollbar { width: 6px; } .pane::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; }
   .search { display: flex; gap: 6px; padding: 0 2px 8px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+  .search select { font: inherit; font-size: 12px; color: var(--text); background: var(--input); border: 1px solid var(--line);
+    border-radius: 10px; padding: 0 4px; width: 96px; flex-shrink: 0; }
+  .row .logo { width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0; display: grid; place-items: center;
+    background: var(--accent-alpha); color: var(--accent); }
+  .row .logo svg { width: 20px; height: 20px; }
+  .row img.station { object-fit: contain; background: #fff; }
+  .row.on { background: var(--accent-alpha); }
+  .row .acts button.fav { color: var(--warn); }
+  .sect { color: var(--muted); font-size: 11px; font-weight: 650; padding: 8px 4px 2px; }
+  .live { display: inline-block; background: var(--bad); color: #fff; font-size: 9px; font-weight: 800; border-radius: 4px;
+    padding: 0 4px; margin-right: 5px; vertical-align: 2px; letter-spacing: .3px; }
   .search .go { width: 38px; border-radius: 10px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex-shrink: 0; }
 
   .row { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 10px; }
@@ -189,6 +201,7 @@
     <div class="tabs">
       <button data-tab="queue"><svg viewBox="0 0 24 24"><path d="M3 6h13M3 12h13M3 18h9"/><path d="M19 15v6M16 18h6"/></svg>Cola <span class="count" id="qCount">0</span></button>
       <button data-tab="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Buscar</button>
+      <button data-tab="radios"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>Radios</button>
       <button data-tab="lists"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Listas</button>
       <button class="fold" id="btnFold" title="Achicar (Esc)"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
     </div>
@@ -199,6 +212,20 @@
         <button class="go" type="submit" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
       </form>
       <div id="results"><div class="empty">Busca en YouTube y agrega canciones a la cola compartida.</div></div>
+    </div>
+    <div class="pane hidden" id="pane-radios">
+      <form class="search" id="radioForm">
+        <select id="rCountry" title="País">
+          <option value="CL">Chile</option><option value="">Todo el mundo</option>
+          <option value="AR">Argentina</option><option value="BO">Bolivia</option><option value="BR">Brasil</option>
+          <option value="CO">Colombia</option><option value="ES">España</option><option value="US">Estados Unidos</option>
+          <option value="FR">Francia</option><option value="IT">Italia</option><option value="MX">México</option>
+          <option value="PE">Perú</option><option value="GB">Reino Unido</option><option value="UY">Uruguay</option>
+        </select>
+        <input id="rq" placeholder="Nombre de la radio…" autocomplete="off">
+        <button class="go" type="submit" title="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+      </form>
+      <div id="radios"><div class="spinner"></div></div>
     </div>
     <div class="pane hidden" id="pane-lists"><div class="spinner"></div></div>
   </section>
@@ -236,6 +263,9 @@ const ICO = {
   save: '<svg viewBox="0 0 24 24"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
   grip: '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
+  starOn: '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="currentColor"/></svg>',
+  radio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>',
   sparkles: '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
 };
 let mixing = false;
@@ -249,6 +279,14 @@ let lists = [];            // ultimas listas recibidas
 let saving = false;        // eligiendo lista para guardar la cancion actual
 let menuOpen = false;      // pantalla «Cuenta y conexion»
 let drag = null;           // arrastre en la cola
+const COVER_PH = '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+// un logo que no carga no se vuelve a pedir: queda el icono
+$('cover').onerror = () => { const c = $('cover'); c.dataset.bad = (c.dataset.bad || '') + ' ' + c.getAttribute('src'); c.removeAttribute('src'); render(); };
+let radios = null;         // ultimo listado de radios { favorites, recent, results, error }
+const isRadio = (id) => typeof id === 'string' && id.startsWith('radio:');
+// portada: logo de la radio o un icono si no tiene (o no carga)
+const coverHtml = (t) => isRadio(t.id) && !t.thumbnail ? `<div class="logo">${ICO.radio}</div>`
+  : `<img ${isRadio(t.id) ? 'class="station" ' : ''}src="${esc(t.thumbnail)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;logo&quot;>'+ICO.radio+'</div>'">`;
 
 function toast(text, bad) {
   const t = $('toast');
@@ -333,18 +371,23 @@ function renderPlayer() {
   $('player').classList.remove('hidden');
   const m = S.music || {};
   const cur = m.current;
-  if (cur?.thumbnail) { if ($('cover').getAttribute('src') !== cur.thumbnail) $('cover').src = cur.thumbnail; }
-  $('cover').classList.toggle('hidden', !cur?.thumbnail);
-  $('coverPh').classList.toggle('hidden', !!cur?.thumbnail);
-  $('title').textContent = cur ? cur.title : (S.notice || 'Nada sonando');
-  $('artist').textContent = cur?.artist || (cur ? '' : 'Busca algo y agrégalo a la cola');
+  const thumb = cur?.thumbnail && !$('cover').dataset.bad?.includes(cur.thumbnail) ? cur.thumbnail : '';
+  if (thumb && $('cover').getAttribute('src') !== thumb) $('cover').src = thumb;
+  $('cover').classList.toggle('hidden', !thumb);
+  $('cover').classList.toggle('station', isRadio(cur?.id));
+  $('coverPh').classList.toggle('hidden', !!thumb);
+  $('coverPh').innerHTML = isRadio(cur?.id) ? ICO.radio : COVER_PH;
+  const live = isRadio(cur?.id);
+  $('title').innerHTML = cur ? (live ? '<span class="live">EN VIVO</span>' : '') + esc(cur.title) : esc(S.notice || 'Nada sonando');
+  // en una radio: lo que anuncia la emisora; si no manda nada, la ciudad
+  $('artist').textContent = live && m.now_playing ? '♪ ' + m.now_playing : cur?.artist || (cur ? '' : 'Busca algo y agrégalo a la cola');
   $('by').textContent = cur && (cur.added_by || m.started_by) ? `Puesta por ${cur.added_by || m.started_by}` : '';
   $('icoToggle').innerHTML = cur && !m.paused ? ICON_PAUSE : ICON_PLAY;
   for (const id of ['btnToggle', 'btnPrev', 'btnSave']) $(id).disabled = !cur;
   $('btnSave').classList.toggle('on', saving);
   $('progress').classList.toggle('seekable', !!cur?.duration);
   if (!cur && saving) { saving = false; if (listsLoaded) renderLists(lists); }
-  if (cur?.id !== renderPlayer.cur) { renderPlayer.cur = cur?.id; if (listsLoaded) renderLists(lists); }
+  if (cur?.id !== renderPlayer.cur) { renderPlayer.cur = cur?.id; if (listsLoaded) renderLists(lists); if (tab === 'radios') renderRadios(); }
   $('btnNext').disabled = !cur && !(m.queue || []).length;
   $('btnShuffle').classList.toggle('on', !!m.shuffle);
   $('btnRepeat').classList.toggle('on', m.repeat && m.repeat !== 'off');
@@ -371,8 +414,8 @@ function drawProgress() {
 function trackRow(t, { n, acts, i }) {
   const num = n == null ? '' : i == null ? `<span class="n">${n}</span>` : `<span class="grip" title="Arrastra para ordenar"><span>${n}</span>${ICO.grip}</span>`;
   return `<div class="row"${i == null ? '' : ` data-i="${i}"`}>${num}
-    <img src="${esc(t.thumbnail)}" alt="" loading="lazy"><div class="info"><div class="t" title="${esc(t.title)}">${esc(t.title)}</div>
-    <div class="s">${esc(t.artist)}${t.duration ? ' · ' + fmt(t.duration) : ''}${t.added_by ? ' · ' + esc(t.added_by) : ''}</div></div>
+    ${coverHtml(t)}<div class="info"><div class="t" title="${esc(t.title)}">${esc(t.title)}</div>
+    <div class="s">${esc(t.artist)}${t.duration ? ' · ' + fmt(t.duration) : isRadio(t.id) ? ' · en vivo' : ''}${t.added_by ? ' · ' + esc(t.added_by) : ''}</div></div>
     <div class="acts">${acts}</div></div>`;
 }
 
@@ -398,6 +441,43 @@ function renderResults(list) {
     `<button data-a="add" data-i="${i}" title="Agregar a la cola">${ICO.plus}</button>` +
     `<button class="play" data-a="now" data-i="${i}" title="Reproducir ahora">${ICO.play}</button>` })).join('');
   $('results').querySelectorAll('.acts').forEach(a => a.classList.add('always'));
+}
+
+function stationRow(st) {
+  const playing = S.music?.current?.id === 'radio:' + st.uuid;
+  const place = st.state || st.country || '';
+  const tags = (st.tags || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 2).join(', ');
+  const sub = [place, tags].filter(Boolean).join(' · ') || 'Radio en vivo';
+  const logo = st.favicon ? `<img class="station" src="${esc(st.favicon)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;logo&quot;>'+ICO.radio+'</div>'">`
+    : `<div class="logo">${ICO.radio}</div>`;
+  const add = S.music?.current && !playing ? `<button data-a="radd" data-u="${esc(st.uuid)}" data-n="${esc(st.name)}" title="Agregar a la cola">${ICO.plus}</button>` : '';
+  return `<div class="row${playing ? ' on' : ''}">${logo}<div class="info"><div class="t" title="${esc(st.name)}">${esc(st.name)}</div>
+    <div class="s">${esc(sub)}</div></div>
+    <div class="acts always"><button class="${st.favorite ? 'fav' : ''}" data-a="rfav" data-u="${esc(st.uuid)}" data-on="${st.favorite ? '' : '1'}"
+      title="${st.favorite ? 'Quitar de favoritas' : 'Agregar a favoritas del laboratorio'}">${st.favorite ? ICO.starOn : ICO.star}</button>${add}
+    <button class="play" data-a="rnow" data-u="${esc(st.uuid)}" data-n="${esc(st.name)}" title="Escuchar ahora">${ICO.play}</button></div></div>`;
+}
+
+function renderRadios() {
+  if (!radios) return;
+  const favs = new Set((radios.favorites || []).map(s => s.uuid));
+  const mark = (l) => (l || []).map(s => ({ ...s, favorite: s.favorite || favs.has(s.uuid) }));
+  const sel = $('rCountry'), where = sel.value ? sel.options[sel.selectedIndex].text : 'el mundo';
+  let html = '';
+  if ((radios.favorites || []).length) html += '<div class="sect">Favoritas del laboratorio</div>' + mark(radios.favorites).map(stationRow).join('');
+  if (!radios.q && (radios.recent || []).length) html += '<div class="sect">Escuchadas hace poco</div>' + mark(radios.recent.slice(0, 4)).map(stationRow).join('');
+  html += `<div class="sect">${radios.q ? `«${esc(radios.q)}» en ${esc(where)}` : `Más escuchadas en ${esc(where)}`}</div>`;
+  if (radios.error) html += `<div class="empty err">${esc(radios.error)}</div>`;
+  else if (!(radios.results || []).length) html += '<div class="empty">Sin radios con ese nombre.</div>';
+  else html += mark(radios.results).map(stationRow).join('');
+  $('radios').innerHTML = html;
+}
+
+function loadRadios(spinner) {
+  let c = 'CL'; try { c = localStorage.getItem('labnas-radio-country') ?? 'CL'; } catch { /* sin almacenamiento */ }
+  if ($('rCountry').dataset.init !== '1') { $('rCountry').value = c; $('rCountry').dataset.init = '1'; }
+  if (spinner) $('radios').innerHTML = '<div class="spinner"></div>';
+  send({ cmd: 'radios', country: $('rCountry').value, q: $('rq').value.trim() });
 }
 
 function renderLists(items) {
@@ -445,6 +525,8 @@ window.labnas = {
   event(ev) {
     if (ev.type === 'search') { if (ev.error) { $('results').innerHTML = `<div class="empty err">${esc(ev.error)}</div>`; } else renderResults(ev.results || []); }
     else if (ev.type === 'playlists') renderLists(ev.items || []);
+    else if (ev.type === 'radios') { radios = ev; renderRadios(); }
+    else if (ev.type === 'radiosChanged') loadRadios(false);
     else if (ev.type === 'toast') { if (ev.bad && mixing) { mixing = false; renderQueue(); } toast(ev.text, ev.bad); }
     else if (ev.type === 'shown') { if (tab === 'search') setTimeout(() => $('q').focus(), 30); }
   },
@@ -562,10 +644,11 @@ function setTab(t) {
   tab = t;
   if (t !== 'lists' && saving) { saving = false; $('btnSave').classList.remove('on'); }
   document.querySelectorAll('.tabs button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
-  for (const k of ['queue', 'search', 'lists']) $('pane-' + k).classList.toggle('hidden', k !== tab);
+  for (const k of ['queue', 'search', 'radios', 'lists']) $('pane-' + k).classList.toggle('hidden', k !== tab);
   $('player').classList.toggle('open', !!tab);
   if (tab === 'search') setTimeout(() => $('q').focus(), 30);
   if (tab === 'lists') send({ cmd: 'playlists' });
+  if (tab === 'radios') loadRadios(!radios);
   fit();
 }
 // la pestana abierta se cierra con otro clic (o la flecha / Esc) y el widget vuelve a ser compacto
@@ -579,6 +662,12 @@ $('searchForm').onsubmit = (e) => {
   send({ cmd: 'search', q });
 };
 
+$('radioForm').onsubmit = (e) => { e.preventDefault(); loadRadios(true); };
+$('rCountry').onchange = () => {
+  try { localStorage.setItem('labnas-radio-country', $('rCountry').value); } catch { /* sin almacenamiento */ }
+  loadRadios(true);
+};
+
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const i = Number(b.dataset.i), a = b.dataset.a;
@@ -588,6 +677,12 @@ document.addEventListener('click', (e) => {
     toast(a === 'now' ? `Poniendo «${t.title}»…` : `Agregando «${t.title}» a la cola…`);
     b.disabled = true;
   }
+  else if (a === 'rnow' || a === 'radd') {
+    send({ cmd: 'playRadio', uuid: b.dataset.u, now: a === 'rnow' });
+    toast(a === 'rnow' ? `Sintonizando «${b.dataset.n}»…` : `Agregando «${b.dataset.n}» a la cola…`);
+    b.disabled = true;
+  }
+  else if (a === 'rfav') { send({ cmd: 'favRadio', uuid: b.dataset.u, on: !!b.dataset.on }); b.disabled = true; }
   else if (a === 'qplay') send({ cmd: 'queuePlay', index: i });
   else if (a === 'qtop') send({ cmd: 'queueMove', from: i, to: 0 });
   else if (a === 'qdel') send({ cmd: 'queueRemove', index: i });
